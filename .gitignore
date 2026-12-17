@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+sing-box
+sing-box-config.json
+sing-box.log
+*.log
+*.tar.gz
+*.zip
+.png
+node_modules/
+.wrangler/

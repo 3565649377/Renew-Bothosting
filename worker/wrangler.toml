@@ -1,0 +1,17 @@
+name = "renew-bothosting"
+main = "cf-worker.js"
+compatibility_date = "2026-12-01"
+
+# 按自己的到期时间调整; 03:17 UTC = 11:17 北京时间
+[triggers]
+crons = ["17 3 * * *"]
+
+[vars]
+REPO = "nslooks/Renew-Bothosting"
+BRANCHES = "acc1 acc2 acc3 acc4 acc5"
+WORKFLOW = "renew.yml"
+# 敏感值不要写在这里, 用 wrangler secret put 注入:
+#   wrangler secret put GITHUB_TOKEN
+#   wrangler secret put TG_BOT_TOKEN
+#   wrangler secret put TG_CHAT_ID
+#   wrangler secret put MANUAL_TOKEN

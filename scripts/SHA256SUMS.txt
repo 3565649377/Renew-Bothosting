@@ -1,0 +1,1 @@
+1884724A04C6D20AA6DE4D2EEFD7DF05C1AB79F6D95DEF070B0445E3B8BF2EA6  scripts/setup_proxy.sh (vendored from https://main.ssss.nyc.mn/setup_proxy.sh)

@@ -448,7 +448,7 @@ def main():
 
         if not login_ok:
             send_telegram_message(format_notification("❌ 登录失败", error="Password 登录失败"))
-            return
+            sys.exit(1)  # 登录失败要让工作流变红, 否则失败会被 "success" 掩盖
 
         # 提取当前到期日期
         sb.sleep(3)
@@ -512,7 +512,7 @@ def main():
             except Exception as e:
                 print(f"❌ 点击外部按钮失败: {e}")
                 send_telegram_message(format_notification("❌ 续期失败", error="点击外部续期按钮出错"))
-                return
+                sys.exit(1)
 
             # 处理弹窗中的 Turnstile
             turnstile_passed = True  # 未检测到 Turnstile 时视为无需验证
@@ -533,7 +533,7 @@ def main():
             if not turnstile_passed:
                 print("❌ Turnstile 验证最终未通过，脚本退出")
                 send_telegram_message(format_notification("❌ 续期失败", error="Turnstile 验证未通过"))
-                return
+                sys.exit(1)
 
             # 点击续期按钮
             print("⏳ 等待续期按钮可用并点击...")

@@ -2,10 +2,22 @@ name: Auto Renew Bot-hosting
 
 on:
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: '触发来源(Cron / Cloudflare / Manual)'
+        required: false
+        default: 'Manual'
+        type: string
+
+# 同一分支同时只跑一个, 避免多账互相抢跑
+concurrency:
+  group: renew-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   Renew-bot:
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     permissions:
       actions: write
       contents: read
@@ -17,20 +29,31 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+          cache: pip
 
       - name: 🛠️ 安装系统依赖和 Python 依赖
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk jq wget
-          pip install seleniumbase requests
+          pip install -r requirements.txt
           seleniumbase install chromedriver
 
-      - name: ⚙ 设置代理 (sing-box)
+      # 优先用仓库内置的代理脚本(scripts/setup_proxy.sh), 不依赖第三方域名存活
+      - name: ⚙ 设置代理 (sing-box, 仓库内置脚本)
+        id: proxy
+        continue-on-error: true
+        env:
+          NODE_LINK: ${{ secrets[format('{0}_NODE_LINK', github.ref_name)] || secrets.NODE_LINK }}
+        run: bash scripts/setup_proxy.sh
+
+      # 内置脚本失败时回退到上游远程脚本, 再失败则直连运行
+      - name: ⚙ 设置代理 (远程兜底)
+        if: steps.proxy.outcome == 'failure'
         continue-on-error: true
         env:
           NODE_LINK: ${{ secrets[format('{0}_NODE_LINK', github.ref_name)] || secrets.NODE_LINK }}
         run: |
-          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh) || echo "::warning::代理脚本均不可用, 直连运行"
 
       - name: 🚀 运行续期脚本
         env:
@@ -40,7 +63,23 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
-          xvfb-run --auto-servernum python3 app.py
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python3 app.py
+
+      # 基础设施类失败(apt/pip/代理/超时)也能收到通知, app.py 内部的业务通知不受影响
+      - name: 🔔 失败通知
+        if: failure()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "Telegram 未配置, 跳过失败通知"; exit 0
+          fi
+          curl -s -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${TG_CHAT_ID}" \
+            -d text="❌ Bot-hosting 续期任务失败%0A分支: ${BRANCH}%0A${RUN_URL}" || true
 
       - name: 🧽 清理进程和临时文件
         if: always()
