@@ -49,3 +49,16 @@ jobs:
             fi
           done
           echo "派发完成"
+
+      - name: 🧹 清理旧派发记录
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 每天多次派发, 只保留最新一条记录
+          runs=$(gh run list --workflow="Dispatch Renew (GitHub 自带定时兜底)" --branch=main --limit=100 --json databaseId --jq '.[].databaseId')
+          n=0
+          for run_id in $runs; do
+            n=$((n + 1))
+            if [ $n -gt 1 ]; then gh run delete $run_id || true; fi
+          done
