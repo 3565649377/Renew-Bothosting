@@ -97,7 +97,8 @@ git push origin acc1 acc2 acc3 acc4 acc5
 
 ### 3. 定时触发方式 A：GitHub 自带 cron（`dispatch-all.yml`）
 
-无需外部服务，工作流自带 `schedule: 17 3 * * *`（UTC，即北京时间 11:17）。
+无需外部服务，工作流自带 `schedule: 17 0,6,12,18 * * *`（UTC，即北京时间 08:17 / 14:17 / 20:17 / 02:17，每 6 小时一次）。
+bot-hosting 的续期冷却约 17 小时，6 小时一次的间隔能保证冷却一结束就被下一次跑到，不会白等一天。
 它只跑默认分支 `main`，然后按 `RENEW_BRANCHES` 逐个派发 `renew.yml`：
 
 ```text
